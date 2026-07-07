@@ -1,0 +1,254 @@
+// AI Visibility Snapshot – data model
+//
+// NOTE: SQLite does not support Prisma enums, so all enum-like fields are
+// modeled as String and validated with the shared Zod schemas in
+// src/lib/constants.ts + src/lib/zod-schemas/. To move to Postgres/Supabase,
+// change the datasource provider + DATABASE_URL and (optionally) promote the
+// String fields to native enums.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  // visitor | customer | admin
+  role         String   @default("visitor")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  businesses Business[]
+}
+
+model Business {
+  id                      String   @id @default(cuid())
+  companyName             String
+  websiteUrl              String
+  industry                String
+  city                    String
+  country                 String   @default("Sverige")
+  contactName             String
+  contactEmail            String
+  phone                   String?
+  mainServices            String?
+  targetCustomerType      String?
+  // Swedish | English
+  preferredReportLanguage String   @default("Swedish")
+  // free_preview | full_snapshot | fix_pack
+  packageType             String   @default("free_preview")
+  // unpaid | pending | paid | refunded
+  paymentStatus           String   @default("unpaid")
+  // new_lead | preview_requested | waiting_for_payment | paid | intake_complete |
+  // in_production | qa_review | delivered | follow_up | closed
+  workflowStatus          String   @default("new_lead")
+  isDemo                  Boolean  @default(false)
+  notes                   String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // Optional link to a customer login
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  competitors      Competitor[]
+  promptTests      PromptTest[]
+  reports          Report[]
+  emailDrafts      EmailDraft[]
+  leadSources      LeadSource[]
+  fixPackProposals FixPackProposal[]
+
+  @@index([workflowStatus])
+  @@index([packageType])
+  @@index([paymentStatus])
+}
+
+model Competitor {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  competitorName    String
+  competitorWebsite String?
+  competitorCity    String?
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([businessId])
+}
+
+model PromptTest {
+  id                  String   @id @default(cuid())
+  businessId          String
+  business            Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  question            String
+  // ChatGPT | Claude | Gemini | Perplexity | GoogleAIOverview | Other
+  aiSystem            String   @default("Other")
+  // yes | no | partial | not_tested  (guardrail: requires rawAnswer for yes/no/partial)
+  customerMentioned   String   @default("not_tested")
+  customerPosition    String?
+  competitorsMentioned String?
+  answerSummary       String?
+  sourcesOrSignals    String?
+  rawAnswer           String?
+  notes               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([customerMentioned])
+}
+
+model Report {
+  id                      String   @id @default(cuid())
+  businessId              String
+  business                Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  reportTitle             String
+  executiveSummary        String?
+  visibilityScore         Int      @default(0)
+  totalQuestionsTested    Int      @default(0)
+  customerMentionsCount   Int      @default(0)
+  competitorMentionsCount Int      @default(0)
+  strongestCompetitor     String?
+  keyFindings             String?
+  missingSignals          String?
+  recommendedActionsText  String?
+  thirtyDayPlan           String?
+  methodologyNote         String?
+  limitationNote          String?
+  disclaimer              String?
+  // draft | qa_needed | approved | delivered
+  reportStatus            String   @default("draft")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  actionRecommendations ActionRecommendation[]
+  qaChecklist           QAChecklist?
+
+  @@index([businessId])
+}
+
+model ActionRecommendation {
+  id                String   @id @default(cuid())
+  reportId          String
+  report            Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  // high | medium | low
+  priority          String   @default("medium")
+  // website | google_business_profile | reviews | local_seo | content | faq |
+  // schema | external_mentions | trust_signals | other
+  category          String   @default("other")
+  actionTitle       String
+  actionDescription String?
+  whyItMatters      String?
+  expectedImpact    String?
+  // easy | medium | hard
+  difficulty        String   @default("medium")
+  // customer | us | external_developer
+  owner             String   @default("customer")
+  // not_started | in_progress | done
+  status            String   @default("not_started")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([reportId])
+}
+
+model EmailDraft {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  // outreach | preview_delivery | payment_request | full_report_delivery | follow_up | upsell
+  emailType  String
+  subject    String
+  body       String
+  // draft | approved | sent | cancelled  (guardrail: never sent automatically)
+  status     String    @default("draft")
+  createdAt  DateTime  @default(now())
+  approvedAt DateTime?
+  sentAt     DateTime?
+
+  @@index([businessId])
+}
+
+model LeadSource {
+  id               String   @id @default(cuid())
+  businessId       String
+  business         Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  // manual | Google | LinkedIn | directory | referral | agency_partner | other
+  sourceType       String   @default("other")
+  sourceUrl        String?
+  // 1..5
+  leadQualityScore Int      @default(3)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([businessId])
+}
+
+model QAChecklist {
+  id                    String    @id @default(cuid())
+  reportId              String    @unique
+  report                Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  companyNameCorrect    Boolean   @default(false)
+  websiteCorrect        Boolean   @default(false)
+  cityCorrect           Boolean   @default(false)
+  industryCorrect       Boolean   @default(false)
+  competitorsCorrect    Boolean   @default(false)
+  promptTestsCompleted  Boolean   @default(false)
+  noFakeSources         Boolean   @default(false)
+  noUnsupportedClaims   Boolean   @default(false)
+  noRankingGuarantee    Boolean   @default(false)
+  recommendationsSpecific Boolean @default(false)
+  disclaimerIncluded    Boolean   @default(false)
+  deliveryEmailReviewed Boolean   @default(false)
+  approvedByAdmin       Boolean   @default(false)
+  approvedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model FixPackProposal {
+  id              String   @id @default(cuid())
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  reportId        String?
+  selectedActions String?
+  estimatedEffort String?
+  proposedPrice   String?
+  proposalText    String?
+  // draft | sent | accepted | declined
+  status          String   @default("draft")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([businessId])
+}
+
+model AppSettings {
+  id                      String   @id @default("singleton")
+  ownerName               String   @default("")
+  companyName             String   @default("AI Visibility Snapshot")
+  contactEmail            String   @default("")
+  phone                   String   @default("")
+  website                 String   @default("")
+  defaultReportLanguage   String   @default("Swedish")
+  paymentLinkFullSnapshot String   @default("")
+  paymentLinkFixPack      String   @default("")
+  defaultDeliveryTime     String   @default("48 timmar efter betalning och komplett underlag")
+  emailSignature          String   @default("")
+  disclaimerText          String   @default("")
+  vatNote                 String   @default("Alla priser anges exkl. moms.")
+  logoUrl                 String   @default("")
+  primaryColor            String   @default("#0f2440")
+  accentColor             String   @default("#1a9e6e")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
