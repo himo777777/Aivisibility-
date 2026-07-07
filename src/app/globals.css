@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
+/* Premium Scandinavian B2B palette:
+   dark navy header/hero, white cards, light grey sections, green accents,
+   amber warnings, red only for critical issues. */
+
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #1a2332;
+  --navy: #0f2440;
+  --navy-light: #16335a;
+  --navy-muted: #33465f;
+  --accent: #1a9e6e;
+  --accent-dark: #147a55;
+  --section: #f5f7fa;
+  --border: #e2e8f0;
+  --muted: #64748b;
+  --amber: #b45309;
+  --amber-bg: #fef3c7;
+  --danger: #b91c1c;
+  --danger-bg: #fee2e2;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-navy: var(--navy);
+  --color-navy-light: var(--navy-light);
+  --color-navy-muted: var(--navy-muted);
+  --color-accent: var(--accent);
+  --color-accent-dark: var(--accent-dark);
+  --color-section: var(--section);
+  --color-line: var(--border);
+  --color-muted: var(--muted);
+  --color-amber: var(--amber);
+  --color-amber-bg: var(--amber-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Print-friendly report view */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .print-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .print-break {
+    break-before: page;
+  }
 }
